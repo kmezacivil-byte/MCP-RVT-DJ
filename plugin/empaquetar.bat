@@ -15,7 +15,7 @@ dotnet build "%~dp0DjRevitMcp.csproj" -c Release /p:RevitVersion=%YEAR% --nologo
 
 set "ISCC=C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
 if not exist "%ISCC%" set "ISCC=C:\Program Files\Inno Setup 6\ISCC.exe"
-if not exist "%ISCC%" set "ISCC=%LOCALAPPDATA%ProgramsInno Setup 6ISCC.exe"
+if not exist "%ISCC%" set "ISCC=%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe"
 if not exist "%ISCC%" (echo [ERROR] Inno Setup 6 no encontrado & exit /b 1)
 
 "%ISCC%" "/DMyRevitYear=%YEAR%" "%~dp0DjRevitMcp.iss" || exit /b 1
