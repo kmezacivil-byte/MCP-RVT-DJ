@@ -262,8 +262,17 @@ namespace DjRevitMcp
         public static McpTool Find(string name) =>
             name != null && ByName.TryGetValue(name, out var t) ? t : null;
 
-        /// <summary>Esta edición es de solo lectura: una tool solo es visible si no modifica nada ni escribe archivos.</summary>
-        public static bool Visible(McpTool t) => t.Available && t.ReadOnly && !t.Destructive;
+        /// <summary>
+        /// Herramientas publicadas en esta edición abierta: lista cerrada (nombre) y, además, solo lectura. Una tool nueva nace oculta
+        /// hasta que se añade aquí a propósito.
+        /// </summary>
+        private static readonly HashSet<string> PublicTools = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "ping", "get_project_info", "get_model_statistics", "get_levels", "get_categories", "get_views", "get_sheets", "get_families",
+            "get_elements_by_category", "get_element_properties", "get_material_quantities", "get_rooms", "detect_clashes"
+        };
+
+        public static bool Visible(McpTool t) => t.Available && t.ReadOnly && !t.Destructive && PublicTools.Contains(t.Name);
 
         public static JArray ListJson()
         {

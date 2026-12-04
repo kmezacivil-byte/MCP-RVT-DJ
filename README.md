@@ -12,25 +12,25 @@ Servidor **MCP (Model Context Protocol)** de **Digital Jump** que vive dentro de
 Claude / Gemini / Cursor / VS Code ──stdio──▶ DjRevitMcpBridge.exe ──HTTP local──▶ Add-in (servidor MCP :5003) ──▶ API de Revit
 ```
 
-## Herramientas (21)
+## Herramientas (13)
 
 | Grupo | Herramientas |
 |---|---|
 | Proyecto | `ping`, `get_project_info`, `get_model_statistics`, `get_categories`, `get_levels` |
-| Vistas y planos | `get_views`, `get_view_info`, `get_view_elements`, `get_sheets`, `capture_view` |
-| Elementos | `get_elements_by_category`, `filter_elements`, `get_element_properties`, `get_selection`, `get_family_geometry` |
-| Familias y tipos | `get_families`, `get_system_types`, `get_mep_types` |
+| Vistas y planos | `get_views`, `get_sheets` |
+| Elementos | `get_elements_by_category`, `get_element_properties` |
+| Familias | `get_families` |
 | Espacios y cantidades | `get_rooms`, `get_material_quantities` |
 | Coordinación | `detect_clashes` |
 
-`capture_view` guarda un PNG temporal para devolverlo como imagen a la IA; es lo único que toca el disco.
+La lista está cerrada en `PublicTools` ([`plugin/Core/ToolBase.cs`](plugin/Core/ToolBase.cs)): una herramienta nueva nace oculta hasta que se añade ahí a propósito.
 
 ## Instalación
 
-1. Compila para tu versión de Revit (ver abajo) y copia `plugin/build-output-<año>/DjRevitMcp.dll`.
-2. Copia `plugin/DjRevitMcp.addin` a `%ProgramData%\Autodesk\Revit\Addins\<año>\` y edita la ruta de `<Assembly>`.
-3. Abre Revit: aparece la pestaña **Digital Jump ▸ MCP Revit ▸ Estado MCP**.
-4. Registra el puente en tu cliente: `DjRevitMcpBridge.exe --install all` (detecta Claude Desktop, Gemini CLI, Cursor, VS Code y Codex).
+1. Descarga el instalador de tu versión de Revit (**2021 a 2027**) desde [**Releases**](../../releases/latest): `DjRevitMcp_<año>_Setup.exe`.
+2. Cierra Revit y tu cliente de IA, ejecuta el instalador (registra el servidor `digital-jump-revit` en los clientes MCP que detecte) y abre Revit con un proyecto.
+3. En Revit aparece la pestaña **Digital Jump ▸ MCP Revit ▸ Estado MCP**.
+4. Reinicia tu cliente de IA y pregunta, por ejemplo: *«Dame el resumen del proyecto»*.
 
 Guía por cliente: [`docs/CLIENTES.md`](docs/CLIENTES.md).
 
@@ -43,7 +43,7 @@ dotnet build plugin/DjRevitMcp.csproj -c Release "-p:RevitVersion=2025"   # 2021
 dotnet build bridge/DjRevitMcpBridge.csproj -c Release -o bridge/build-output
 ```
 
-`plugin/empaquetar.bat <año>` genera además el instalador (requiere Inno Setup 6).
+`plugin/empaquetar.bat <año>` genera además el instalador en `installer/` (requiere Inno Setup 6).
 
 ## Seguridad
 
