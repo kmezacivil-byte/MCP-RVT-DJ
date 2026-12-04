@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RevitAddIns>
+  <AddIn Type="Application">
+    <Name>DjRevitMcp</Name>
+    <!-- IMPORTANTE: reemplaza esta ruta por la del DLL compilado (build-output-<año>\DjRevitMcp.dll) -->
+    <Assembly>C:\ruta\a\DjRevitMcp.dll</Assembly>
+    <AddInId>A7C41E52-9B3D-4F60-8E21-5D0B7C93A1F4</AddInId>
+    <FullClassName>DjRevitMcp.Plugin</FullClassName>
+    <VendorId>DigitalJump</VendorId>
+    <VendorDescription>Digital Jump</VendorDescription>
+  </AddIn>
+</RevitAddIns>

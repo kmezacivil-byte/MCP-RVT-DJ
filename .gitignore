@@ -1,0 +1,12 @@
+# Visual Studio / VS Code
+.vs/
+.vscode/
+*.user
+*.suo
+
+# Compilación (.NET)
+obj/
+bin/
+plugin/build-output*/
+bridge/build-output/
+installer/
