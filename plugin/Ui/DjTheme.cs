@@ -90,7 +90,7 @@ namespace DjRevitMcp.Ui
         private const string ButtonTemplate =
             "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Button'>" +
             "<Border x:Name='bd' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' " +
-            "BorderThickness='2' Padding='18,9'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Border>" +
+            "BorderThickness='2' Padding='{TemplateBinding Padding}'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Border>" +
             "<ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='bd' Property='Opacity' Value='0.88'/></Trigger>" +
             "<Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='bd' Property='BorderBrush' Value='#3479AB'/></Trigger></ControlTemplate.Triggers></ControlTemplate>";
 
@@ -105,7 +105,7 @@ namespace DjRevitMcp.Ui
                 Foreground = B(accion ? GrisOscuro : Grafito),
                 BorderBrush = B(accion ? Amarillo : Grafito),
                 Template = (ControlTemplate)XamlReader.Parse(ButtonTemplate),
-                Margin = new Thickness(0, 0, 10, 0), Cursor = System.Windows.Input.Cursors.Hand
+                Padding = new Thickness(18, 9, 18, 9), Margin = new Thickness(0, 0, 10, 0), Cursor = System.Windows.Input.Cursors.Hand
             };
             b.Click += onClick;
             return b;

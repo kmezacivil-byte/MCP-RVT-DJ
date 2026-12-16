@@ -96,8 +96,9 @@ namespace DjRevitMcpBridge
                     var tools = result != null && result.ContainsKey("tools") ? result["tools"] as IEnumerable : null;   // JavaScriptSerializer devuelve object[]
                     if (tools == null) continue;      // Revit cerrado o plugin sin token: no es un cambio
 
-                    var names = string.Join("|", tools.Cast<object>()
-                        .Select(t => ((Dictionary<string, object>)t)["name"] as string).OrderBy(n => n, StringComparer.Ordinal));
+                    // La descripción también cuenta: en modo ahorro los nombres no cambian, pero sí el catálogo que describen.
+                    var names = string.Join("|", tools.Cast<object>().Cast<Dictionary<string, object>>()
+                        .Select(t => t["name"] + ":" + t["description"]).OrderBy(n => n, StringComparer.Ordinal));
                     if (Environment.GetEnvironmentVariable("REVITMCP_DEBUG") != null) Console.Error.WriteLine("watch: " + names);
                     if (baseline == null) { baseline = names; continue; }
                     if (names != baseline)

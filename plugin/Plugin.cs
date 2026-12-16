@@ -3,7 +3,7 @@ using Autodesk.Revit.UI;
 
 namespace DjRevitMcp
 {
-    /// <summary>Digital Jump · MCP Revit (solo lectura). Arranca el servidor MCP local y la pestaña de la cinta.</summary>
+    /// <summary>Digital Jump · MCP Revit (consulta y modelado). Arranca el servidor MCP local y la pestaña de la cinta.</summary>
     public class Plugin : IExternalApplication
     {
         private McpHttpServer _listener;

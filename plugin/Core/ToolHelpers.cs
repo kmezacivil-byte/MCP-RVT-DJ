@@ -31,6 +31,8 @@ namespace DjRevitMcp
             { "pisos", BuiltInCategory.OST_Floors },          { "floors", BuiltInCategory.OST_Floors },
             { "techos", BuiltInCategory.OST_Roofs },          { "roofs", BuiltInCategory.OST_Roofs },
             { "columnas", BuiltInCategory.OST_Columns },      { "columns", BuiltInCategory.OST_Columns },
+            { "columnas_estructurales", BuiltInCategory.OST_StructuralColumns },
+            { "cimentaciones", BuiltInCategory.OST_StructuralFoundation },
             { "vigas", BuiltInCategory.OST_StructuralFraming },{ "beams", BuiltInCategory.OST_StructuralFraming },
             { "escaleras", BuiltInCategory.OST_Stairs },      { "stairs", BuiltInCategory.OST_Stairs },
             { "mobiliario", BuiltInCategory.OST_Furniture },  { "furniture", BuiltInCategory.OST_Furniture },
@@ -122,6 +124,38 @@ namespace DjRevitMcp
 #else
             return new ElementId(id);
 #endif
+        }
+
+        public static T InTransaction<T>(Document doc, string name, Func<T> action) =>
+            TransactionRunner.Run(doc, name, action);
+
+        /// <summary>Metros (como llegan por JSON) → pies (unidad interna de Revit).</summary>
+        public static double Feet(double meters) => meters / Units.FeetToMeters;
+
+        /// <summary>Tipo de una familia cargada, buscado en las categorías indicadas. 'familia' y 'tipo' vacíos = el primero.</summary>
+        public static FamilySymbol FindSymbol(Document doc, string familia, string tipo, string label, params BuiltInCategory[] categories)
+        {
+            var symbols = categories
+                .SelectMany(c => new FilteredElementCollector(doc).OfCategory(c).OfClass(typeof(FamilySymbol)).Cast<FamilySymbol>())
+                .ToList();
+            if (symbols.Count == 0)
+                throw new ToolException($"El proyecto no tiene familias de {label} cargadas. Carga una en Revit (Insertar > Cargar familia)");
+
+            var matches = symbols
+                .Where(s => string.IsNullOrWhiteSpace(familia) || string.Equals(s.FamilyName, familia, StringComparison.OrdinalIgnoreCase))
+                .Where(s => string.IsNullOrWhiteSpace(tipo) || SafeName(s).Equals(tipo, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (matches.Count == 0)
+                throw new ToolException($"No hay un tipo de {label} que coincida con familia '{familia}' y tipo '{tipo}'. Disponibles: " +
+                    string.Join(", ", symbols.Take(15).Select(s => $"{s.FamilyName} : {SafeName(s)}")));
+            return matches[0];
+        }
+
+        public static void Activate(Document doc, FamilySymbol symbol)
+        {
+            if (symbol.IsActive) return;
+            symbol.Activate();
+            doc.Regenerate();
         }
 
         public static Level FindLevel(Document doc, string name)

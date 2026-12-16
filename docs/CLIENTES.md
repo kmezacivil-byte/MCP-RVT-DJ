@@ -29,7 +29,7 @@ Reinicia el cliente después de registrar y deja Revit abierto con un proyecto c
 
 ## Prueba
 
-Pide: *«Dame el resumen del proyecto»* o *«captura la vista activa»*.
+Pide: *«Dame el resumen del proyecto»* o *«crea un muro de 5 m en el primer nivel»*.
 
 ## ChatGPT y servicios web
 

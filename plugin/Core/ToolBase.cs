@@ -263,25 +263,44 @@ namespace DjRevitMcp
             name != null && ByName.TryGetValue(name, out var t) ? t : null;
 
         /// <summary>
-        /// Herramientas publicadas en esta edición abierta: lista cerrada (nombre) y, además, solo lectura. Una tool nueva nace oculta
-        /// hasta que se añade aquí a propósito.
+        /// Herramientas publicadas en esta edición abierta: lista cerrada por nombre y agrupada por tarea. Consultan o crean elementos;
+        /// nunca las que borran o modifican lo existente (Destructive). Una tool nueva nace oculta hasta que se añade aquí a propósito.
         /// </summary>
-        private static readonly HashSet<string> PublicTools = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        public static readonly (string Name, string[] Tools)[] Groups =
         {
-            "ping", "get_project_info", "get_model_statistics", "get_levels", "get_categories", "get_views", "get_sheets", "get_families",
-            "get_elements_by_category", "get_element_properties", "get_material_quantities", "get_rooms", "detect_clashes"
+            ("consulta", new[] { "ping", "get_project_info", "get_model_statistics", "get_levels", "get_categories", "get_views", "get_sheets",
+                "get_families", "get_elements_by_category", "get_element_properties", "get_material_quantities", "get_rooms", "detect_clashes" }),
+            // Modelado: un elemento por llamada
+            ("general", new[] { "create_level", "create_grid", "place_family_instance" }),
+            ("arquitectura", new[] { "get_system_types", "create_wall", "create_floor", "create_roof", "create_door", "create_window", "create_room" }),
+            ("estructura", new[] { "create_column", "create_beam", "create_foundation" }),
+            ("instalaciones", new[] { "get_mep_types", "create_pipe", "create_duct" })
         };
 
-        public static bool Visible(McpTool t) => t.Available && t.ReadOnly && !t.Destructive && PublicTools.Contains(t.Name);
+        private static readonly HashSet<string> PublicTools =
+            new HashSet<string>(Groups.SelectMany(g => g.Tools), StringComparer.OrdinalIgnoreCase);
 
-        public static JArray ListJson()
+        /// <summary>Pertenece a esta edición.</summary>
+        public static bool Visible(McpTool t) => t.Available && !t.Destructive && PublicTools.Contains(t.Name);
+
+        /// <summary>Pertenece a esta edición y el usuario no la ha desactivado.</summary>
+        public static bool Enabled(McpTool t) => Visible(t) && ToolSettings.Current.IsEnabled(t.Name);
+
+        public static IEnumerable<McpTool> EnabledTools() => Tools.Where(Enabled);
+
+        public static string Description(McpTool t) => t.Example == null ? t.Description : t.Description + " Ejemplo: " + t.Example;
+
+        /// <summary>Lo que ve el cliente en tools/list: las herramientas activas, o solo la puerta de entrada en modo ahorro.</summary>
+        public static JArray ListJson() => ToolSettings.Current.Compact ? ToolGateway.ListJson() : DefinitionsJson(EnabledTools());
+
+        public static JArray DefinitionsJson(IEnumerable<McpTool> tools)
         {
             var arr = new JArray();
-            foreach (var t in Tools.Where(Visible))
+            foreach (var t in tools)
                 arr.Add(new JObject
                 {
                     ["name"] = t.Name,
-                    ["description"] = t.Example == null ? t.Description : t.Description + " Ejemplo: " + t.Example,
+                    ["description"] = Description(t),
                     ["inputSchema"] = t.InputSchema,   // sin "examples": el ejemplo va al final de la descripción (compatibilidad con Gemini/OpenAI)
                     ["annotations"] = new JObject
                     {

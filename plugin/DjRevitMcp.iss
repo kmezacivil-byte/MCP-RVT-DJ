@@ -1,11 +1,11 @@
 ﻿; ============================================================
-;  Inno Setup Script — Digital Jump MCP Revit (solo lectura) para Revit (año via /DMyRevitYear=2021..2025)
+;  Inno Setup Script — Digital Jump MCP Revit para Revit (año via /DMyRevitYear=2021..2025)
 ;  Digital Jump
 ;  Generado para Inno Setup 6.x
 ; ============================================================
 
-#define MyAppName      "Digital Jump MCP Revit (solo lectura)"
-#define MyAppVersion   "1.0.0"
+#define MyAppName      "Digital Jump MCP Revit"
+#define MyAppVersion   "1.1.0"
 #define MyAppPublisher "Digital Jump"
 #ifndef MyRevitYear
   #define MyRevitYear  "2021"

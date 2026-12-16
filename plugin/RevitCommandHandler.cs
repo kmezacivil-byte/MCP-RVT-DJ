@@ -48,11 +48,22 @@ namespace DjRevitMcp
                     return;
                 }
 
-                if (!ToolRegistry.Visible(tool))
-                    throw new ToolException($"'{PendingCommand}' no está disponible en esta edición de solo lectura");
+                if (!ToolRegistry.Enabled(tool))
+                    throw new ToolException($"'{PendingCommand}' no está disponible o está desactivada");
 
+                TransactionRunner.TakeNotices();   // descarta restos de una llamada anterior
                 var result = tool.Run(new ToolArgs(PendingArgs), new ToolContext(app));
-                LastResult = JsonConvert.SerializeObject(new { ok = true, result });
+
+                // Los avisos de Revit (muros solapados, etc.) viajan con el resultado para que la IA los conozca.
+                var notices = TransactionRunner.TakeNotices();
+                object payload = result;
+                if (notices.Count > 0)
+                {
+                    var withNotices = JObject.FromObject(result);
+                    withNotices["avisos_revit"] = new JArray(notices);
+                    payload = withNotices;
+                }
+                LastResult = JsonConvert.SerializeObject(new { ok = true, result = payload });
             }
             catch (ToolException ex)
             {

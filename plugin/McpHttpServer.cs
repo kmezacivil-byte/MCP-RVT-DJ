@@ -13,13 +13,13 @@ namespace DjRevitMcp
     /// Servidor MCP (Streamable HTTP, sin estado) dentro de Revit.
     /// Implementa la spec 2026-07-28 (server/discover, _meta, resultType) y mantiene
     /// compatibilidad con clientes anteriores (initialize, ping).
-    /// Solo escucha en 127.0.0.1. Sin cuenta ni inicio de sesión: solo lectura. El token local solo evita que una página web
+    /// Solo escucha en 127.0.0.1. Sin cuenta ni inicio de sesión. El token local solo evita que una página web
     /// abierta en el navegador llame al servidor; el puente lo lee solo y el usuario no lo ve.
     /// </summary>
     public class McpHttpServer
     {
-        // REVITMCP_PORT y REVITMCP_DATA_DIR existen para pruebas automáticas; en uso normal valen 5003 y %LOCALAPPDATA%\RevitMCP.
-        public static readonly int Port = int.TryParse(Environment.GetEnvironmentVariable("DJ_REVITMCP_PORT"), out var envPort) ? envPort : 5002;
+        // DJ_REVITMCP_PORT y DJ_REVITMCP_DATA_DIR existen para pruebas automáticas; en uso normal valen 5003 (el mismo del puente) y %LOCALAPPDATA%\DigitalJump-RevitMCP.
+        public static readonly int Port = int.TryParse(Environment.GetEnvironmentVariable("DJ_REVITMCP_PORT"), out var envPort) ? envPort : 5003;
         private const string LatestVersion = "2026-07-28";
         private static readonly string[] SupportedVersions = { "2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26" };
 
@@ -70,6 +70,7 @@ namespace DjRevitMcp
         public void Start()
         {
             _token = LoadOrCreateToken();
+            ToolSettings.FilePath = Path.Combine(DataDir, "tools.json");
             _running = true;
             try { File.Delete(LogFile); } catch { }
 
@@ -182,7 +183,7 @@ namespace DjRevitMcp
                     });
 
                 case "tools/call":
-                    return CallTool(id, p);
+                    return HandleCall(id, p);
 
                 default:
                     return RpcError(id, -32601, $"Method not found: {method}");
@@ -192,27 +193,59 @@ namespace DjRevitMcp
         private static JObject Capabilities() => new JObject { ["tools"] = new JObject { ["listChanged"] = true } };
         private static JObject ServerInfo() => new JObject { ["name"] = "digital-jump-revit", ["version"] = McpConfig.Version };
 
-        private JObject CallTool(JToken id, JObject p)
+        // Resuelve el modo ahorro y suma al contador de la sesión lo que la IA envió y el texto que recibe.
+        // El consumo de usar_herramienta se anota en la herramienta real. Las llamadas a herramientas inexistentes no cuentan.
+        private JObject HandleCall(JToken id, JObject p)
         {
             var name = (string)p?["name"];
+            var arguments = p?["arguments"] as JObject;
+            var sent = p?["arguments"]?.ToString(Newtonsoft.Json.Formatting.None);
+            JObject response;
+
+            if (string.Equals(name, ToolGateway.Search, StringComparison.OrdinalIgnoreCase))
+            {
+                response = TextResult(id, ToolGateway.Find(arguments), false);
+            }
+            else
+            {
+                if (string.Equals(name, ToolGateway.Use, StringComparison.OrdinalIgnoreCase))
+                {
+                    try { (name, arguments) = ToolGateway.Unwrap(arguments); }
+                    catch (ToolException ex) { return TextResult(id, ex.Message, true); }
+                }
+                response = CallTool(id, name, arguments);
+            }
+
+            if (response["result"]?["content"] is JArray content)
+            {
+                var text = new StringBuilder();
+                foreach (var block in content) text.Append((string)block["text"]);
+                TokenCounter.Record(name, sent, text.ToString());
+            }
+            return response;
+        }
+
+        private static JObject TextResult(JToken id, string text, bool isError) => Ok(id, new JObject
+        {
+            ["content"] = new JArray(new JObject { ["type"] = "text", ["text"] = text }),
+            ["isError"] = isError
+        });
+
+        private JObject CallTool(JToken id, string name, JObject arguments)
+        {
             var tool = ToolRegistry.Find(name);
             if (tool == null)
                 return RpcError(id, -32602, $"Unknown tool: {name}");
 
-            // Esta edición es de solo lectura: lo que modifica algo ni se lista ni se puede llamar.
+            // Lo que no está en la lista pública de esta edición ni se lista ni se puede llamar.
             if (!ToolRegistry.Visible(tool))
-                return Ok(id, new JObject
-                {
-                    ["content"] = new JArray(new JObject
-                    {
-                        ["type"] = "text",
-                        ["text"] = $"'{name}' no está disponible: esta edición de Digital Jump es de solo lectura."
-                    }),
-                    ["isError"] = true
-                });
+                return TextResult(id, $"'{name}' no está disponible en esta edición de Digital Jump.", true);
+
+            if (!ToolRegistry.Enabled(tool))
+                return TextResult(id, $"El usuario desactivó '{name}'. Puede activarla en Revit: pestaña Digital Jump, botón Herramientas.", true);
 
             Log($"tools/call {name}");
-            var raw = JObject.Parse(RevitDispatcher.Dispatch(name, p["arguments"] as JObject));
+            var raw = JObject.Parse(RevitDispatcher.Dispatch(name, arguments));
 
             // Los errores de la tool (argumento inválido, elemento inexistente) son isError, no errores de protocolo:
             // así el modelo ve el mensaje y puede corregir la llamada.
