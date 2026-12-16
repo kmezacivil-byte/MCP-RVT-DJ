@@ -76,14 +76,14 @@ namespace DjRevitMcp.Handlers
             ("x1", "number", "X inicial (m)"), ("y1", "number", "Y inicial (m)"),
             ("x2", "number", "X final (m)"), ("y2", "number", "Y final (m)"),
             ("nivel", "string", "Nombre del nivel; vacío = el más bajo"),
-            ("tipo_muro", "string", "Nombre del tipo de muro (ver get_system_types); vacío = el primero"),
+            ("tipo_muro", "string", "Nombre del tipo de muro (ver get_system_types); vacío = un muro básico genérico"),
             ("altura_m", "number", "Altura en metros (3.0 por defecto)"));
 
         public override object Run(ToolArgs args, ToolContext ctx)
         {
             var doc = ctx.RequireDoc();
             var level = ToolHelpers.FindLevel(doc, args.Str("nivel"));
-            var wallType = ToolHelpers.FindType<WallType>(doc, args.Str("tipo_muro"), "tipos de muro");
+            var wallType = args.Str("tipo_muro") != "" ? ToolHelpers.FindType<WallType>(doc, args.Str("tipo_muro"), "tipos de muro") : DefaultTypes.Wall(doc);
             var altura = args.Dbl("altura_m", 3.0);
             if (altura <= 0) throw new ToolException("'altura_m' debe ser positiva");
             var p1 = new XYZ(ToolHelpers.Feet(args.RequireDbl("x1")), ToolHelpers.Feet(args.RequireDbl("y1")), level.Elevation);
@@ -142,7 +142,7 @@ namespace DjRevitMcp.Handlers
         public override JObject InputSchema => Schema.Object(new[] { "puntos" },
             ("puntos", "number[][]", "Vértices del contorno en orden: [[x,y],...] (m), mínimo 3"),
             ("nivel", "string", "Nivel de base del techo; vacío = el más alto"),
-            ("tipo_techo", "string", "Nombre del tipo de techo; vacío = el primero"),
+            ("tipo_techo", "string", "Nombre del tipo de techo; vacío = una cubierta básica genérica"),
             ("pendiente_grados", "number", "Inclinación de los lados en grados (opcional)"));
 
         public override object Run(ToolArgs args, ToolContext ctx)
@@ -152,7 +152,7 @@ namespace DjRevitMcp.Handlers
             var level = args.Str("nivel") != "" ? ToolHelpers.FindLevel(doc, args.Str("nivel"))
                 : new FilteredElementCollector(doc).OfClass(typeof(Level)).Cast<Level>().OrderByDescending(l => l.Elevation).FirstOrDefault();
             if (level == null) throw new ToolException("El proyecto no tiene niveles");
-            var roofType = ToolHelpers.FindType<RoofType>(doc, args.Str("tipo_techo"), "tipos de techo");
+            var roofType = args.Str("tipo_techo") != "" ? ToolHelpers.FindType<RoofType>(doc, args.Str("tipo_techo"), "tipos de techo") : DefaultTypes.Roof(doc);
             var degrees = args.Dbl("pendiente_grados", 0);
             if (degrees < 0 || degrees >= 90) throw new ToolException("'pendiente_grados' debe estar entre 0 y 90");
 
@@ -171,6 +171,25 @@ namespace DjRevitMcp.Handlers
                     }
                 return new { id = roof.Id.GetId(), tipo = roofType.Name, nivel = level.Name, pendiente_grados = degrees };
             });
+        }
+    }
+
+    /// <summary>Tipo cuando no se indica: el primero del proyecto suele ser un muro cortina o una cristalera, que no es lo esperado.</summary>
+    internal static class DefaultTypes
+    {
+        public static WallType Wall(Document doc) =>
+            Pick(new FilteredElementCollector(doc).OfClass(typeof(WallType)).Cast<WallType>().Where(t => t.Kind == WallKind.Basic),
+                 "No hay muros básicos en el proyecto: indica 'tipo_muro'");
+
+        public static RoofType Roof(Document doc) =>
+            Pick(new FilteredElementCollector(doc).OfClass(typeof(RoofType)).Cast<RoofType>().Where(t => t.GetCompoundStructure() != null),
+                 "No hay cubiertas básicas en el proyecto: indica 'tipo_techo'");
+
+        private static T Pick<T>(IEnumerable<T> types, string error) where T : ElementType
+        {
+            var list = types.OrderBy(ToolHelpers.SafeName, StringComparer.Ordinal).ToList();
+            var generic = list.FirstOrDefault(t => ToolHelpers.SafeName(t).StartsWith("Gen", StringComparison.OrdinalIgnoreCase));
+            return generic ?? list.FirstOrDefault() ?? throw new ToolException(error);
         }
     }
 
